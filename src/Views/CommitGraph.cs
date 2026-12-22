@@ -192,6 +192,9 @@ namespace SourceGit.Views
                         context.DrawLine(dotFillPen, new Point(center.X, center.Y - 3), new Point(center.X, center.Y + 3));
                         context.DrawLine(dotFillPen, new Point(center.X - 3, center.Y), new Point(center.X + 3, center.Y));
                         break;
+                    case Models.CommitGraph.DotType.LocalChanges:
+                        context.DrawEllipse(dotFill, new Pen(pen.Brush, pen.Thickness, new DashStyle([1.5, 1], 0)), center, 6, 6);
+                        break;
                     default:
                         context.DrawEllipse(dotFill, pen, center, 3, 3);
                         break;

@@ -112,8 +112,9 @@ namespace SourceGit.ViewModels
             get => _commits;
             set
             {
-                GenerateGraph(value);
-                if (SetProperty(ref _commits, value))
+                var commits = WithLocalChanges(value);
+                GenerateGraph(commits);
+                if (SetProperty(ref _commits, commits))
                     PostCommitsChanged();
             }
         }
@@ -220,6 +221,11 @@ namespace SourceGit.ViewModels
             get => DetailContext is CommitDetail or RevisionCompare;
         }
 
+        public bool IsLocalChangesVisible
+        {
+            get => DetailContext is WorkingCopy && (Preferences.Instance.UseTwoColumnsLayoutInHistories || !_isCollapseDetails);
+        }
+
         public bool IsCollapseDetails
         {
             get => _isCollapseDetails;
@@ -238,6 +244,25 @@ namespace SourceGit.ViewModels
             _repo = repo;
             _commitDetailSharedData = new CommitDetailSharedData();
             _searchCommitContext = new SearchCommitContext(repo.FullPath, this);
+        }
+
+        public void UpdateLocalChanges(int count)
+        {
+            if (_localChangesCount == count)
+                return;
+
+            _localChangesCount = count;
+
+            // Only the number has changed. Update the existing row in place to keep selection and scroll position.
+            if (count > 0 && _commits.Count > 0 && _commits[0].IsLocalChanges)
+                _commits[0].Subject = App.Text("Histories.LocalChanges", count);
+            else
+                Commits = _commits;
+        }
+
+        public void OpenLocalChanges()
+        {
+            _repo.SelectedViewIndex = 1;
         }
 
         public bool HasShowFlag(Models.HistoryShowFlags flag)
@@ -494,6 +519,36 @@ namespace SourceGit.ViewModels
             DetailContext = new RevisionCompare(_repo, commit, null);
         }
 
+        /// <summary>
+        ///     Returns the given commits with a virtual row for uncommitted changes (if there are any) on the top.
+        /// </summary>
+        private List<Models.Commit> WithLocalChanges(List<Models.Commit> commits)
+        {
+            var hasRow = commits.Count > 0 && commits[0].IsLocalChanges;
+            var needRow = commits.Count > 0 && _localChangesCount > 0;
+            if (hasRow == needRow)
+                return commits;
+
+            if (hasRow)
+                return commits.GetRange(1, commits.Count - 1);
+
+            var row = new Models.Commit()
+            {
+                SHA = Models.Commit.LocalChangesSHA,
+                Subject = App.Text("Histories.LocalChanges", _localChangesCount),
+                IsMerged = true,
+            };
+
+            // HEAD may be missing when the history is filtered.
+            var head = commits.Find(x => x.IsCurrentHead);
+            if (head != null)
+                row.Parents.Add(head.SHA);
+
+            var result = new List<Models.Commit>(commits.Count + 1) { row };
+            result.AddRange(commits);
+            return result;
+        }
+
         private void PostCommitsChanged()
         {
             if (_selectedCommits.Count == 0)
@@ -533,6 +588,16 @@ namespace SourceGit.ViewModels
             {
                 _searchCommitContext.Selected = null;
                 DetailContext = Models.Null.Instance;
+            }
+            else if (_selectedCommits.Count == 1 && _selectedCommits[0].IsLocalChanges)
+            {
+                _searchCommitContext.Selected = null;
+                DetailContext = _repo.WorkingCopy;
+            }
+            else if (_selectedCommits.Count == 2 && _selectedCommits.Exists(x => x.IsLocalChanges))
+            {
+                _searchCommitContext.Selected = null;
+                CompareWithWorktree(_selectedCommits.Find(x => !x.IsLocalChanges));
             }
             else if (_selectedCommits.Count == 1)
             {
@@ -588,6 +653,7 @@ namespace SourceGit.ViewModels
         private CommitDetailSharedData _commitDetailSharedData = null;
         private bool _isLoading = true;
         private List<Models.Commit> _commits = [];
+        private int _localChangesCount = 0;
         private Models.CommitGraph _graph = null;
         private List<Models.Commit> _selectedCommits = [];
         private Models.Bisect _bisect = null;

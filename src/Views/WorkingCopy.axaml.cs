@@ -31,6 +31,16 @@ namespace SourceGit.Views
                 layout.WorkingCopyLeftWidth = new GridLength(leftWidth, GridUnitType.Pixel);
         }
 
+        /// <summary>
+        ///     The same view model can be shown by two views: the `Local Changes` page and the details panel of histories.
+        ///     Avalonia only sends a hotkey to the button created first, which may be the one on the hidden page.
+        /// </summary>
+        private static bool IsVisibleToUser(ViewModels.WorkingCopy vm, object sender)
+        {
+            return sender is Button { IsEffectivelyVisible: true } ||
+                vm.Repository is { IsDashboardVisible: true, Histories.IsLocalChangesVisible: true };
+        }
+
         private async void OnOpenAssumeUnchanged(object sender, RoutedEventArgs e)
         {
             var repoView = this.FindAncestorOfType<Repository>();
@@ -214,7 +224,7 @@ namespace SourceGit.Views
 
         private async void OnStageAllButtonClicked(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { IsEffectivelyVisible: true })
+            if (DataContext is ViewModels.WorkingCopy vm && IsVisibleToUser(vm, sender))
                 await vm.StageChangesAsync(vm.VisibleUnstaged, null);
 
             e.Handled = true;
@@ -234,7 +244,7 @@ namespace SourceGit.Views
 
         private async void OnUnstageAllButtonClicked(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { IsEffectivelyVisible: true })
+            if (DataContext is ViewModels.WorkingCopy vm && IsVisibleToUser(vm, sender))
                 await vm.UnstageChangesAsync(vm.VisibleStaged, null);
 
             e.Handled = true;

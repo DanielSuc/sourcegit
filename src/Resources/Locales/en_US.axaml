@@ -540,6 +540,13 @@
   <x:String x:Key="Text.Histories.HighlightsInGraph.CurrentBranchAndSelectedCommits" xml:space="preserve">Current Branch &amp; Selected Commits</x:String>
   <x:String x:Key="Text.Histories.HighlightsInGraph.SelectedCommitsOnly" xml:space="preserve">Selected Commits Only</x:String>
   <x:String x:Key="Text.Histories.HighlightsInGraph.SelectedCommitsOnlyFirstParent" xml:space="preserve">Selected Commits (First-parent Only)</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges" xml:space="preserve">Uncommitted changes ({0})</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.DiscardAll" xml:space="preserve">Discard All...</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.Open" xml:space="preserve">Open Local Changes</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.StageAll" xml:space="preserve">Stage All</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.StashAll" xml:space="preserve">Stash All...</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.Title" xml:space="preserve">LOCAL CHANGES</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.UnstageAll" xml:space="preserve">Unstage All</x:String>
   <x:String x:Key="Text.Histories.Selected" xml:space="preserve">SELECTED {0} COMMITS</x:String>
   <x:String x:Key="Text.Histories.ShowColumns" xml:space="preserve">SHOW COLUMNS</x:String>
   <x:String x:Key="Text.Histories.Tips" xml:space="preserve">Hold 'Ctrl' or 'Shift' to select multiple commits.</x:String>

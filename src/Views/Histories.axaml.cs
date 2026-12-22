@@ -139,7 +139,8 @@ namespace SourceGit.Views
             {
                 if (change.OldValue is List<Models.Commit> { Count: 1 } old &&
                     change.NewValue is List<Models.Commit> { Count: 1 } cur &&
-                    old[0] == cur[0])
+                    old[0] == cur[0] &&
+                    SelectedItems.Contains(cur[0]))
                     ScrollIntoView(old[0], null);
                 else
                     ApplySelection();
@@ -234,12 +235,13 @@ namespace SourceGit.Views
                 var builder = new StringBuilder();
                 foreach (var item in selected)
                 {
-                    if (item is Models.Commit commit)
+                    if (item is Models.Commit { IsLocalChanges: false } commit)
                         builder.Append(commit.SHA.AsSpan(0, 10)).Append(" - ").AppendLine(commit.Subject);
                 }
 
                 e.Handled = true;
-                await this.CopyTextAsync(builder.ToString());
+                if (builder.Length > 0)
+                    await this.CopyTextAsync(builder.ToString());
             }
 
             if (!e.Handled)
@@ -811,7 +813,15 @@ namespace SourceGit.Views
                     commits.Add(c);
             }
 
-            if (selected.Count > 1)
+            if (commits.Exists(x => x.IsLocalChanges))
+            {
+                if (commits.Count == 1)
+                {
+                    var menu = CreateContextMenuForLocalChanges(repo);
+                    menu.Open(CommitListContainer);
+                }
+            }
+            else if (selected.Count > 1)
             {
                 var menu = CreateContextMenuForMultipleCommits(repo, commits);
                 menu.Open(CommitListContainer);
@@ -833,6 +843,12 @@ namespace SourceGit.Views
                 CommitListContainer.SelectedItems is { Count: 1 } &&
                 e.Source is Control { DataContext: Models.Commit c })
             {
+                if (c.IsLocalChanges)
+                {
+                    histories.OpenLocalChanges();
+                    return;
+                }
+
                 if (histories.Bisect != null)
                 {
                     histories.CheckoutCommitDetached(c);
@@ -888,6 +904,68 @@ namespace SourceGit.Views
             }
 
             e.Handled = true;
+        }
+
+        private ContextMenu CreateContextMenuForLocalChanges(ViewModels.Repository repo)
+        {
+            var workingCopy = repo.WorkingCopy;
+
+            var stash = new MenuItem();
+            stash.Header = App.Text("Histories.LocalChanges.StashAll");
+            stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
+            stash.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await repo.StashAllAsync(false);
+            };
+
+            var stage = new MenuItem();
+            stage.Header = App.Text("Histories.LocalChanges.StageAll");
+            stage.Icon = this.CreateMenuIcon("Icons.File.Add");
+            stage.IsEnabled = workingCopy.Unstaged.Count > 0;
+            stage.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await workingCopy.StageChangesAsync(workingCopy.Unstaged, null);
+            };
+
+            var unstage = new MenuItem();
+            unstage.Header = App.Text("Histories.LocalChanges.UnstageAll");
+            unstage.IsEnabled = workingCopy.Staged.Count > 0;
+            unstage.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await workingCopy.UnstageChangesAsync(workingCopy.Staged, null);
+            };
+
+            var discard = new MenuItem();
+            discard.Header = App.Text("Histories.LocalChanges.DiscardAll");
+            discard.Icon = this.CreateMenuIcon("Icons.Undo");
+            discard.Click += (_, e) =>
+            {
+                e.Handled = true;
+                workingCopy.DiscardAllChanges();
+            };
+
+            var open = new MenuItem();
+            open.Header = App.Text("Histories.LocalChanges.Open");
+            open.Icon = this.CreateMenuIcon("Icons.Changes");
+            open.Click += (_, e) =>
+            {
+                e.Handled = true;
+                repo.SelectedViewIndex = 1;
+            };
+
+            var menu = new ContextMenu();
+            menu.Items.Add(stash);
+            menu.Items.Add(new MenuItem() { Header = "-" });
+            menu.Items.Add(stage);
+            menu.Items.Add(unstage);
+            menu.Items.Add(new MenuItem() { Header = "-" });
+            menu.Items.Add(discard);
+            menu.Items.Add(new MenuItem() { Header = "-" });
+            menu.Items.Add(open);
+            return menu;
         }
 
         private ContextMenu CreateContextMenuForMultipleCommits(ViewModels.Repository repo, List<Models.Commit> selected)

@@ -15,12 +15,22 @@ namespace SourceGit.Models
 
     public class Commit : ObservableObject
     {
+        /// <summary>
+        ///     Fake SHA used by the virtual row that represents uncommitted changes in the history graph.
+        /// </summary>
+        public const string LocalChangesSHA = "0000000000000000000000000000000000000000";
+
         public string SHA { get; set; } = string.Empty;
         public User Author { get; set; } = User.Invalid;
         public ulong AuthorTime { get; set; } = 0;
         public User Committer { get; set; } = User.Invalid;
         public ulong CommitterTime { get; set; } = 0;
-        public string Subject { get; set; } = string.Empty;
+        public string Subject
+        {
+            get => _subject;
+            set => SetProperty(ref _subject, value);
+        }
+
         public List<string> Parents { get; set; } = new();
         public List<Decorator> Decorators { get; set; } = new();
 
@@ -34,6 +44,7 @@ namespace SourceGit.Models
             set => SetProperty(ref _isHighlightedInGraph, value);
         }
 
+        public bool IsLocalChanges => SHA.Equals(LocalChangesSHA, StringComparison.Ordinal);
         public bool IsCommitterVisible => !Author.Equals(Committer) || AuthorTime != CommitterTime;
         public bool IsCurrentHead => Decorators.Find(x => x.Type is DecoratorType.CurrentBranchHead or DecoratorType.CurrentCommitHead) != null;
         public bool HasDecorators => Decorators.Count > 0;
@@ -125,6 +136,7 @@ namespace SourceGit.Models
             });
         }
 
+        private string _subject = string.Empty;
         private bool _isHighlightedInGraph = false;
     }
 
