@@ -12,7 +12,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Avalonia.Platform;
-using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace SourceGit
@@ -122,12 +121,8 @@ namespace SourceGit
             if (Current is not App app)
                 return;
 
-            if (theme.Equals("Light", StringComparison.OrdinalIgnoreCase))
-                app.RequestedThemeVariant = ThemeVariant.Light;
-            else if (theme.Equals("Dark", StringComparison.OrdinalIgnoreCase))
-                app.RequestedThemeVariant = ThemeVariant.Dark;
-            else
-                app.RequestedThemeVariant = ThemeVariant.Default;
+            var selected = Models.Theme.Find(theme);
+            app.RequestedThemeVariant = selected.Variant;
 
             if (app._themeOverrides != null)
             {
@@ -135,37 +130,43 @@ namespace SourceGit
                 app._themeOverrides = null;
             }
 
+            var overrides = selected.LoadColors();
             if (!string.IsNullOrEmpty(themeOverridesFile) && File.Exists(themeOverridesFile))
             {
                 try
                 {
-                    var resDic = new ResourceDictionary();
                     using var stream = File.OpenRead(themeOverridesFile);
-                    var overrides = JsonSerializer.Deserialize(stream, JsonCodeGen.Default.ThemeOverrides);
-                    foreach (var kv in overrides.BasicColors)
-                    {
-                        if (kv.Key.Equals("SystemAccentColor", StringComparison.Ordinal))
-                            resDic["SystemAccentColor"] = kv.Value;
-                        else
-                            resDic[$"Color.{kv.Key}"] = kv.Value;
-                    }
-
-                    if (overrides.GraphColors.Count > 0)
-                        Models.CommitGraph.SetPens(overrides.GraphColors, overrides.GraphPenThickness);
-                    else
-                        Models.CommitGraph.SetDefaultPens(overrides.GraphPenThickness);
-
-                    app.Resources.MergedDictionaries.Add(resDic);
-                    app._themeOverrides = resDic;
+                    overrides.Apply(JsonSerializer.Deserialize(stream, JsonCodeGen.Default.ThemeOverrides));
                 }
                 catch
                 {
                     // ignore
                 }
             }
+
+            if (overrides.GraphColors.Count > 0)
+                Models.CommitGraph.SetPens(overrides.GraphColors, overrides.GraphPenThickness);
             else
+                Models.CommitGraph.SetDefaultPens(overrides.GraphPenThickness);
+
+            if (overrides.BasicColors.Count > 0)
             {
-                Models.CommitGraph.SetDefaultPens();
+                var resDic = new ResourceDictionary();
+                foreach (var kv in overrides.BasicColors)
+                {
+                    if (!kv.Key.Equals("SystemAccentColor", StringComparison.Ordinal))
+                    {
+                        resDic[$"Color.{kv.Key}"] = kv.Value;
+                        continue;
+                    }
+
+                    resDic["SystemAccentColor"] = kv.Value;
+                    if (Models.Theme.NeedsDarkText(kv.Value))
+                        resDic["AccentButtonForeground"] = Brushes.Black;
+                }
+
+                app.Resources.MergedDictionaries.Add(resDic);
+                app._themeOverrides = resDic;
             }
         }
 

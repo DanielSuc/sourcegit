@@ -26,21 +26,26 @@ namespace SourceGit.Models
 
         public static void SetPens(List<Color> colors, double thickness)
         {
-            var pens = new Pen[colors.Count];
-            for (var i = 0; i < colors.Count; i++)
-                pens[i] = new Pen(colors[i].ToUInt32(), thickness);
+            // Recolor the existing pens, because branch names on screen keep the brush they were created with.
+            while (s_pens.Count < colors.Count)
+                s_pens.Add(new Pen(new SolidColorBrush()));
 
-            s_pens = pens;
+            for (var i = 0; i < s_pens.Count; i++)
+            {
+                s_pens[i].Thickness = thickness;
+                ((SolidColorBrush)s_pens[i].Brush).Color = colors[i % colors.Count];
+            }
+
             s_penCount = colors.Count;
         }
 
         public static Pen GetPen(int color)
         {
             var pens = s_pens;
-            if (pens.Length == 0)
+            if (pens.Count == 0)
                 return s_fallbackPen;
 
-            return pens[(uint)color < (uint)pens.Length ? color : 0];
+            return pens[(uint)color < (uint)pens.Count ? color : 0];
         }
 
         public class Path(int color, bool isHighlighted)
@@ -430,7 +435,7 @@ namespace SourceGit.Models
         }
 
         private static int s_penCount = 0;
-        private static Pen[] s_pens = [];
+        private static readonly List<Pen> s_pens = [];
         private static readonly Pen s_fallbackPen = new Pen(Brushes.Gray, 2);
         private static readonly List<Color> s_defaultPenColors = [
             Colors.Orange,

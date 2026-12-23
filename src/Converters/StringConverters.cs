@@ -4,7 +4,6 @@ using System.Globalization;
 
 using Avalonia.Data.Converters;
 using Avalonia.Input;
-using Avalonia.Styling;
 
 namespace SourceGit.Converters
 {
@@ -29,22 +28,12 @@ namespace SourceGit.Converters
         {
             public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
             {
-                var theme = (string)value;
-                if (string.IsNullOrEmpty(theme))
-                    return ThemeVariant.Default;
-
-                if (theme.Equals("Light", StringComparison.OrdinalIgnoreCase))
-                    return ThemeVariant.Light;
-
-                if (theme.Equals("Dark", StringComparison.OrdinalIgnoreCase))
-                    return ThemeVariant.Dark;
-
-                return ThemeVariant.Default;
+                return Models.Theme.Find(value as string);
             }
 
             public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
             {
-                return (value as ThemeVariant)?.Key;
+                return (value as Models.Theme)?.Name;
             }
         }
 

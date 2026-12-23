@@ -147,3 +147,13 @@ The project uses the following third-party libraries or assets
 - **Commit**: abda279b567a0a7f35f81642c1b830f437f718d9
 - **License**: MIT License
 - **License Link**: https://github.com/jtbandes/swift-tmlanguage/blob/main/LICENSE.md
+
+## Themes
+
+### sourcegit-theme
+
+- **Themes**: Tokyo Night, JetBrains Dark, Panda, Catppuccin Latte and Squid (accent color, borders and line thickness changed, missing colors added)
+- **Source**: https://github.com/sourcegit-org/sourcegit-theme
+- **Commit**: 41103adae02618781e2561835c0f09e4d06101b2
+- **License**: MIT License
+- **License Link**: https://github.com/sourcegit-org/sourcegit-theme/blob/41103adae02618781e2561835c0f09e4d06101b2/LICENSE
