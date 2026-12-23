@@ -403,7 +403,7 @@
             <MenuFlyout>
               <MenuItem Header="{DynamicResource Text.WorkingCopy.CommitToEdit}"
                         Click="OnCommit"
-                        IsEnabled="{Binding CommitMessage, Converter={x:Static c:StringConverters.IsNotNullOrWhitespace}}"/>
+                        IsEnabled="{Binding CommitMessage, Converter={x:Static c:StringConverters.HasCommitSubject}}"/>
             </MenuFlyout>
           </SplitButton.Flyout>
         </SplitButton>
@@ -435,7 +435,7 @@
           <Button.IsEnabled>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="IsCommitting" Converter="{x:Static BoolConverters.Not}"/>
-              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.IsNotNullOrWhitespace}"/>
+              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.HasCommitSubject}"/>
             </MultiBinding>
           </Button.IsEnabled>
         </Button>
@@ -449,7 +449,7 @@
           <Button.IsEnabled>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="IsCommitting" Converter="{x:Static BoolConverters.Not}"/>
-              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.IsNotNullOrWhitespace}"/>
+              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.HasCommitSubject}"/>
             </MultiBinding>
           </Button.IsEnabled>
         </Button>
@@ -468,7 +468,7 @@
           <Button.IsEnabled>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="IsCommitting" Converter="{x:Static BoolConverters.Not}"/>
-              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.IsNotNullOrWhitespace}"/>
+              <Binding Path="CommitMessage" Converter="{x:Static c:StringConverters.HasCommitSubject}"/>
             </MultiBinding>
           </Button.IsEnabled>
 

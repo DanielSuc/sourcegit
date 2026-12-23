@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -34,10 +35,10 @@ namespace SourceGit.Views
         }
     }
 
-    public class CommitMessageTextBox : TextBox
+    public class CommitSubjectTextBox : TextBox
     {
-        public static readonly DirectProperty<CommitMessageTextBox, int> SubjectLengthProperty =
-            AvaloniaProperty.RegisterDirect<CommitMessageTextBox, int>(
+        public static readonly DirectProperty<CommitSubjectTextBox, int> SubjectLengthProperty =
+            AvaloniaProperty.RegisterDirect<CommitSubjectTextBox, int>(
                 nameof(SubjectLength),
                 static o => o.SubjectLength);
 
@@ -47,8 +48,8 @@ namespace SourceGit.Views
             set => SetAndRaise(SubjectLengthProperty, ref _subjectLen, value);
         }
 
-        public static readonly DirectProperty<CommitMessageTextBox, int> SubjectGuideLengthProperty =
-            AvaloniaProperty.RegisterDirect<CommitMessageTextBox, int>(
+        public static readonly DirectProperty<CommitSubjectTextBox, int> SubjectGuideLengthProperty =
+            AvaloniaProperty.RegisterDirect<CommitSubjectTextBox, int>(
                 nameof(SubjectGuideLength),
                 static o => o.SubjectGuideLength,
                 static (o, v) => o.SubjectGuideLength = v);
@@ -59,19 +60,8 @@ namespace SourceGit.Views
             set => SetAndRaise(SubjectGuideLengthProperty, ref _subjectGuideLen, value);
         }
 
-        public static readonly DirectProperty<CommitMessageTextBox, double> SubjectEndYProperty =
-            AvaloniaProperty.RegisterDirect<CommitMessageTextBox, double>(
-                nameof(SubjectEndY),
-                static o => o.SubjectEndY);
-
-        public double SubjectEndY
-        {
-            get => _subjectEndY;
-            set => SetAndRaise(SubjectEndYProperty, ref _subjectEndY, value);
-        }
-
-        public static readonly DirectProperty<CommitMessageTextBox, bool> WarnSubjectLengthProperty =
-            AvaloniaProperty.RegisterDirect<CommitMessageTextBox, bool>(
+        public static readonly DirectProperty<CommitSubjectTextBox, bool> WarnSubjectLengthProperty =
+            AvaloniaProperty.RegisterDirect<CommitSubjectTextBox, bool>(
                 nameof(WarnSubjectLength),
                 static o => o.WarnSubjectLength);
 
@@ -81,6 +71,25 @@ namespace SourceGit.Views
             set => SetAndRaise(WarnSubjectLengthProperty, ref _warnSubjectLen, value);
         }
 
+        protected override Type StyleKeyOverride => typeof(TextBox);
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+
+            if (change.Property == TextProperty)
+                SubjectLength = (Text ?? string.Empty).TrimEnd().Length;
+            else if (change.Property == SubjectLengthProperty || change.Property == SubjectGuideLengthProperty)
+                WarnSubjectLength = _subjectLen > _subjectGuideLen;
+        }
+
+        private int _subjectLen = 0;
+        private int _subjectGuideLen = 0;
+        private bool _warnSubjectLen = false;
+    }
+
+    public class CommitMessageTextBox : TextBox
+    {
         public static readonly DirectProperty<CommitMessageTextBox, List<CommitMessageTextBoxSuggestion>> SuggestionsProperty =
             AvaloniaProperty.RegisterDirect<CommitMessageTextBox, List<CommitMessageTextBoxSuggestion>>(
                 nameof(Suggestions),
@@ -143,38 +152,19 @@ namespace SourceGit.Views
         {
             base.Render(context);
 
-            var font = FontFamily ?? FontFamily.Default;
+            if (string.IsNullOrEmpty(Text))
+                return;
+
             var pen = new Pen(GuideLineBrush) { DashStyle = DashStyle.Dash };
-            var y = SubjectEndY;
-            if (y > Bounds.Height - 0.05)
-                return;
-
-            if (y >= 0.05)
-            {
-                var w = _scrollViewer != null ? (_scrollViewer.Viewport.Width + 10) : Bounds.Width;
-                var subjectEndTip = new FormattedText(
-                    "SUBJECT END",
-                    CultureInfo.CurrentCulture,
-                    FlowDirection.LeftToRight,
-                    new Typeface(font, FontStyle.Italic),
-                    10,
-                    Brushes.Gray);
-                context.DrawLine(pen, new Point(0, y), new Point(w, y));
-                context.DrawText(subjectEndTip, new Point(w - subjectEndTip.WidthIncludingTrailingWhitespace - 8, y + 1));
-            }
-
-            if (y == 0 && _subjectLen == 0)
-                return;
-
             var columnTest = new FormattedText(
                 "W",
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(font),
+                new Typeface(FontFamily ?? FontFamily.Default),
                 ViewModels.Preferences.Instance.DefaultFontSize,
                 Brushes.White);
             var columnGuideX = columnTest.WidthIncludingTrailingWhitespace * 80 + 5.5;
-            context.DrawLine(pen, new Point(columnGuideX, Math.Max(0, y)), new Point(columnGuideX, Bounds.Height));
+            context.DrawLine(pen, new Point(columnGuideX, 0), new Point(columnGuideX, Bounds.Height));
         }
 
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -203,63 +193,6 @@ namespace SourceGit.Views
             base.OnPropertyChanged(change);
 
             if (change.Property == TextProperty)
-            {
-                var text = Text ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    _subjectEndCharIdx = -1;
-                    SubjectLength = 0;
-                    return;
-                }
-
-                var subjectLen = 0;
-                var lastNonLineBreakCharIdx = 0;
-                var lastLineStart = 0;
-                for (var i = 0; i < text.Length; i++)
-                {
-                    var ch = text[i];
-                    if (ch == '\n')
-                    {
-                        var line = (i > lastLineStart) ? text.Substring(lastLineStart, i - lastLineStart) : string.Empty;
-                        lastLineStart = i + 1;
-
-                        if (string.IsNullOrWhiteSpace(line))
-                        {
-                            if (subjectLen > 0)
-                                break;
-
-                            continue;
-                        }
-
-                        var validCharLen = line.TrimEnd().Length;
-                        if (subjectLen > 0)
-                            subjectLen += (validCharLen + 1);
-                        else
-                            subjectLen = validCharLen;
-                    }
-                    else if (ch != '\r')
-                    {
-                        lastNonLineBreakCharIdx = i;
-                    }
-                }
-
-                if (lastLineStart <= lastNonLineBreakCharIdx)
-                {
-                    var validCharLen = text.Substring(lastLineStart).TrimEnd().Length;
-                    if (subjectLen > 0)
-                        subjectLen += (validCharLen + 1);
-                    else
-                        subjectLen = validCharLen;
-                }
-
-                SubjectLength = subjectLen;
-                _subjectEndCharIdx = lastNonLineBreakCharIdx;
-            }
-            else if (change.Property == SubjectLengthProperty || change.Property == SubjectGuideLengthProperty)
-            {
-                WarnSubjectLength = _subjectLen > _subjectGuideLen;
-            }
-            else if (change.Property == SubjectEndYProperty)
             {
                 InvalidateVisual();
             }
@@ -297,7 +230,7 @@ namespace SourceGit.Views
                 }
 
                 var suggestionMatchStartIdx = Math.Max(caretIdx - column + 1, 0);
-                if (hasWhitespace || column == 1 || suggestionMatchStartIdx < _subjectEndCharIdx)
+                if (hasWhitespace || column == 1)
                 {
                     _suggestionMatchStartIdx = -1;
                     Suggestions = null;
@@ -373,7 +306,8 @@ namespace SourceGit.Views
                 }
             }
 
-            if (!e.Handled)
+            // `AcceptsTab` would insert a tab for `Shift+Tab` too, but that has to lead back to the subject.
+            if (!e.Handled && e is not { Key: Key.Tab, KeyModifiers: KeyModifiers.Shift })
                 base.OnKeyDown(e);
         }
 
@@ -381,7 +315,6 @@ namespace SourceGit.Views
         {
             if (_textPresenter == null || !IsEffectivelyVisible)
             {
-                SubjectEndY = 0;
                 SuggestionPopupY = 0;
                 Suggestions = null;
                 return;
@@ -394,30 +327,18 @@ namespace SourceGit.Views
                 return;
             }
 
-            if (_subjectEndCharIdx < 0)
+            if (_suggestionMatchStartIdx >= 0)
             {
-                SubjectEndY = 0;
-            }
-            else
-            {
-                var y = _textPresenter.TextLayout.HitTestTextPosition(_subjectEndCharIdx).Bottom;
-                var offset = _scrollViewer?.Offset.Y ?? 0;
-                SubjectEndY = y - offset + 6;
-
-                if (_suggestionMatchStartIdx >= 0)
+                var y = _textPresenter.TextLayout.HitTestTextPosition(_suggestionMatchStartIdx).Bottom - (_scrollViewer?.Offset.Y ?? 0);
+                if (y < 0.05 || y > Bounds.Height - 0.05)
                 {
-                    var popupY = _textPresenter.TextLayout.HitTestTextPosition(_suggestionMatchStartIdx).Bottom;
-                    y = popupY - offset;
-                    if (y < 0.05 || y > Bounds.Height - 0.05)
-                    {
-                        _suggestionMatchStartIdx = -1;
-                        SuggestionPopupY = 0;
-                        Suggestions = null;
-                    }
-                    else
-                    {
-                        SuggestionPopupY = y;
-                    }
+                    _suggestionMatchStartIdx = -1;
+                    SuggestionPopupY = 0;
+                    Suggestions = null;
+                }
+                else
+                {
+                    SuggestionPopupY = y;
                 }
             }
         }
@@ -442,11 +363,6 @@ namespace SourceGit.Views
 
         private TextPresenter _textPresenter = null;
         private ScrollViewer _scrollViewer = null;
-        private int _subjectLen = 0;
-        private int _subjectGuideLen = 0;
-        private int _subjectEndCharIdx = -1;
-        private double _subjectEndY = 0;
-        private bool _warnSubjectLen = false;
         private int _suggestionMatchStartIdx = -1;
         private List<CommitMessageTextBoxSuggestion> _suggestions = null;
         private int _selectedSuggestionIdx = 0;
@@ -476,12 +392,110 @@ namespace SourceGit.Views
         public string CommitMessage
         {
             get => _commitMessage;
-            set => SetAndRaise(CommitMessageProperty, ref _commitMessage, value);
+            set
+            {
+                if (SetAndRaise(CommitMessageProperty, ref _commitMessage, value) && !_isSyncing)
+                {
+                    _isSyncing = true;
+                    (Subject, Description) = Split(value ?? string.Empty);
+                    _isSyncing = false;
+                }
+            }
+        }
+
+        public static readonly DirectProperty<CommitMessageToolBox, string> SubjectProperty =
+            AvaloniaProperty.RegisterDirect<CommitMessageToolBox, string>(
+                nameof(Subject),
+                static o => o.Subject,
+                static (o, v) => o.Subject = v);
+
+        public string Subject
+        {
+            get => _subject;
+            set
+            {
+                if (SetAndRaise(SubjectProperty, ref _subject, value))
+                    UpdateCommitMessage();
+            }
+        }
+
+        public static readonly DirectProperty<CommitMessageToolBox, string> DescriptionProperty =
+            AvaloniaProperty.RegisterDirect<CommitMessageToolBox, string>(
+                nameof(Description),
+                static o => o.Description,
+                static (o, v) => o.Description = v);
+
+        public string Description
+        {
+            get => _description;
+            set
+            {
+                if (SetAndRaise(DescriptionProperty, ref _description, value))
+                    UpdateCommitMessage();
+            }
         }
 
         public CommitMessageToolBox()
         {
             InitializeComponent();
+        }
+
+        /// <summary>
+        ///     The first line is the subject. The blank line that follows it belongs to neither part.
+        /// </summary>
+        private static (string Subject, string Description) Split(string message)
+        {
+            var lines = message.ReplaceLineEndings("\n").Split('\n', 2);
+            var description = lines.Length > 1 ? lines[1] : string.Empty;
+            return (lines[0], description.StartsWith('\n') ? description.Substring(1) : description);
+        }
+
+        private void UpdateCommitMessage()
+        {
+            // Loading a message must not change it, only an edit does.
+            if (_isSyncing)
+                return;
+
+            _isSyncing = true;
+            CommitMessage = string.IsNullOrEmpty(_description) ? _subject : $"{_subject}\n\n{_description}";
+            _isSyncing = false;
+        }
+
+        private void OnSubjectKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None })
+            {
+                Editor.Focus();
+                e.Handled = true;
+            }
+        }
+
+        private async void OnPastingSubject(object sender, RoutedEventArgs e)
+        {
+            // A single-line `TextBox` drops everything after the first line.
+            e.Handled = true;
+
+            try
+            {
+                var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+                if (clipboard == null)
+                    return;
+
+                var text = (await clipboard.TryGetTextAsync())?.TrimStart('\r', '\n');
+                if (string.IsNullOrEmpty(text))
+                    return;
+
+                var (subject, description) = Split(text);
+                SubjectEditor.SelectedText = subject;
+
+                description = description.TrimEnd();
+                if (description.Length > 0)
+                    Description = string.IsNullOrEmpty(_description) ? description : $"{description}\n{_description}";
+            }
+            catch
+            {
+                // Ignore exceptions
+            }
         }
 
         private void OnSuggestionTapped(object sender, TappedEventArgs e)
@@ -798,6 +812,9 @@ namespace SourceGit.Views
         }
 
         private string _commitMessage = string.Empty;
+        private string _subject = string.Empty;
+        private string _description = string.Empty;
+        private bool _isSyncing = false;
         private bool _showAdvancedOptions = false;
     }
 }
