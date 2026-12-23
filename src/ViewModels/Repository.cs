@@ -1180,16 +1180,33 @@ namespace SourceGit.ViewModels
             RefreshHistoryFilters(refresh);
         }
 
-        public async Task StashAllAsync(bool autoStart)
+        public async Task StashAllAsync(bool withOptions)
         {
-            if (!CanCreatePopup())
+            if (GetOwnerPage()?.CanCreatePopup() != true)
                 return;
 
-            var popup = new StashChanges(this, null);
-            if (autoStart)
-                await ShowAndStartPopupAsync(popup);
-            else
-                ShowPopup(popup);
+            if (InProgressContext is MergeInProgress or CherryPickInProgress or RevertInProgress)
+                SendNotification(App.Text("Stash.InProgress"), true);
+            else if (!withOptions)
+                await _workingCopy.StashAsync(null, null);
+            else if (CanCreatePopup())
+                ShowPopup(new StashChanges(this, null));
+        }
+
+        /// <summary>
+        ///     Get the current name (`stash@{n}`) of a stash. It changes whenever a newer one is added or dropped, e.g. in a terminal.
+        /// </summary>
+        public async Task<string> QueryStashNameAsync(Models.Stash stash)
+        {
+            var stashes = await new Commands.QueryStashes(FullPath).GetResultAsync();
+            var current = stashes.Find(x => x.SHA.Equals(stash.SHA, StringComparison.Ordinal));
+            if (current == null)
+            {
+                SendNotification(App.Text("Stash.NotFound", stash.ShortSubject), true);
+                MarkStashesDirtyManually();
+            }
+
+            return current?.Name;
         }
 
         public void NotifyIsSkippingOrAbortingMergeChanged()
@@ -1539,6 +1556,7 @@ namespace SourceGit.ViewModels
                     if (_stashesPage != null)
                         _stashesPage.Stashes = stashes;
 
+                    _histories?.UpdateStashes(stashes);
                     StashesCount = stashes.Count;
                 });
             }, token);

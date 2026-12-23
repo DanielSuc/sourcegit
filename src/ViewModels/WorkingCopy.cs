@@ -459,6 +459,53 @@ namespace SourceGit.ViewModels
                 _repo.SendNotification(App.Text("SaveAsPatchSuccess"));
         }
 
+        /// <summary>
+        ///     Stash the given changes, or everything that is listed if it is null, at once without asking for options.
+        /// </summary>
+        public async Task StashAsync(List<Models.Change> changes, Models.Change next)
+        {
+            if (_isStaging || changes is { Count: 0 })
+                return;
+
+            IsStaging = true;
+
+            try
+            {
+                using var lockWatcher = _repo.LockWatcher();
+
+                var isStaged = changes != null && _staged.Contains(changes[0]);
+                var log = _repo.CreateLog("Stash");
+                var cmd = new Commands.Stash(_repo.FullPath).Use(log);
+                var last = await cmd.QueryLastAsync();
+                var succ = changes == null
+                    ? await cmd.PushAsync(string.Empty, IncludeUntracked)
+                    : await cmd.PushFilesAsync(GetStashMessage(changes), changes, false, _repo.GitDir);
+                var created = await cmd.QueryLastAsync();
+                log.Complete();
+
+                if (created != last)
+                {
+                    if (changes == null || changes.Count == _cached.Count)
+                        _repo.Histories.MoveSelection(Models.Commit.LocalChangesSHA, created);
+                    else if (isStaged)
+                        _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
+                    else
+                        _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
+                }
+                else if (succ)
+                {
+                    _repo.SendNotification(App.Text("Stash.Nothing"));
+                }
+
+                _repo.MarkWorkingCopyDirtyManually();
+                _repo.MarkStashesDirtyManually();
+            }
+            finally
+            {
+                IsStaging = false;
+            }
+        }
+
         public void DiscardAllChanges()
         {
             if (_repo.CanCreatePopup())
@@ -738,6 +785,13 @@ namespace SourceGit.ViewModels
             _repo.MarkBranchesDirtyManually();
             _repo.RefreshSubmodules(); // Committing will not change submodule's HEAD (stage already changes it), So we need refresh submodules here manually.
             IsCommitting = false;
+        }
+
+        private static string GetStashMessage(List<Models.Change> changes)
+        {
+            var names = changes.GetRange(0, Math.Min(3, changes.Count)).ConvertAll(x => Path.GetFileName(x.Path));
+            var message = string.Join(", ", names);
+            return changes.Count > 3 ? $"{message} +{changes.Count - 3}" : message;
         }
 
         private List<Models.Change> GetVisibleChanges(List<Models.Change> changes)

@@ -450,8 +450,10 @@
   <x:String x:Key="Text.FileCM.SaveAsPatch" xml:space="preserve">Save as Patch...</x:String>
   <x:String x:Key="Text.FileCM.Stage" xml:space="preserve">Stage</x:String>
   <x:String x:Key="Text.FileCM.StageMulti" xml:space="preserve">Stage {0} files</x:String>
-  <x:String x:Key="Text.FileCM.Stash" xml:space="preserve">Stash...</x:String>
-  <x:String x:Key="Text.FileCM.StashMulti" xml:space="preserve">Stash {0} files...</x:String>
+  <x:String x:Key="Text.FileCM.Stash" xml:space="preserve">Stash with Message...</x:String>
+  <x:String x:Key="Text.FileCM.StashMulti" xml:space="preserve">Stash {0} files with Message...</x:String>
+  <x:String x:Key="Text.FileCM.StashNow" xml:space="preserve">Stash</x:String>
+  <x:String x:Key="Text.FileCM.StashNowMulti" xml:space="preserve">Stash {0} files</x:String>
   <x:String x:Key="Text.FileCM.Unstage" xml:space="preserve">Unstage</x:String>
   <x:String x:Key="Text.FileCM.UnstageMulti" xml:space="preserve">Unstage {0} files</x:String>
   <x:String x:Key="Text.FileCM.UseMine" xml:space="preserve">Use Mine (checkout --ours)</x:String>
@@ -544,11 +546,13 @@
   <x:String x:Key="Text.Histories.LocalChanges.DiscardAll" xml:space="preserve">Discard All...</x:String>
   <x:String x:Key="Text.Histories.LocalChanges.Open" xml:space="preserve">Open Local Changes</x:String>
   <x:String x:Key="Text.Histories.LocalChanges.StageAll" xml:space="preserve">Stage All</x:String>
-  <x:String x:Key="Text.Histories.LocalChanges.StashAll" xml:space="preserve">Stash All...</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.StashAll" xml:space="preserve">Stash All</x:String>
+  <x:String x:Key="Text.Histories.LocalChanges.StashAllWithMessage" xml:space="preserve">Stash All with Message...</x:String>
   <x:String x:Key="Text.Histories.LocalChanges.Title" xml:space="preserve">LOCAL CHANGES</x:String>
   <x:String x:Key="Text.Histories.LocalChanges.UnstageAll" xml:space="preserve">Unstage All</x:String>
   <x:String x:Key="Text.Histories.Selected" xml:space="preserve">SELECTED {0} COMMITS</x:String>
   <x:String x:Key="Text.Histories.ShowColumns" xml:space="preserve">SHOW COLUMNS</x:String>
+  <x:String x:Key="Text.Histories.Stash" xml:space="preserve">STASH</x:String>
   <x:String x:Key="Text.Histories.Tips" xml:space="preserve">Hold 'Ctrl' or 'Shift' to select multiple commits.</x:String>
   <x:String x:Key="Text.Histories.Tips.MacOS" xml:space="preserve">Hold ⌘ or ⇧ to select multiple commits.</x:String>
   <x:String x:Key="Text.Histories.Tips.Prefix" xml:space="preserve">TIPS:</x:String>
@@ -960,18 +964,28 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.SSHKeyHelper.Title" xml:space="preserve">SSH Key Helper</x:String>
   <x:String x:Key="Text.Start" xml:space="preserve">START</x:String>
   <x:String x:Key="Text.Stash" xml:space="preserve">Stash</x:String>
+  <x:String x:Key="Text.Stash.All" xml:space="preserve">Stash all changes</x:String>
+  <x:String x:Key="Text.Stash.Conflicts" xml:space="preserve">The stash conflicts with the current files. Solve the conflicts in the list of local changes. The stash was kept, drop it when you are done.</x:String>
+  <x:String x:Key="Text.Stash.CtrlClickTip" xml:space="preserve">Hold Ctrl to add a message</x:String>
   <x:String x:Key="Text.Stash.IncludeUntracked" xml:space="preserve">Include untracked files</x:String>
+  <x:String x:Key="Text.Stash.InProgress" xml:space="preserve">Stashing everything would cancel the merge, cherry-pick or revert that is in progress. Finish or abort it first.</x:String>
   <x:String x:Key="Text.Stash.Message" xml:space="preserve">Message:</x:String>
   <x:String x:Key="Text.Stash.Message.Placeholder" xml:space="preserve">Optional. Message of this stash</x:String>
   <x:String x:Key="Text.Stash.Mode" xml:space="preserve">Mode:</x:String>
+  <x:String x:Key="Text.Stash.NotFound" xml:space="preserve">Stash '{0}' does not exist any more.</x:String>
+  <x:String x:Key="Text.Stash.Nothing" xml:space="preserve">There is nothing to stash.</x:String>
   <x:String x:Key="Text.Stash.OnlyStagedChanges" xml:space="preserve">Only staged files</x:String>
   <x:String x:Key="Text.Stash.TipForSelectedFiles" xml:space="preserve">Both staged and unstaged changes of selected file(s) will be stashed!!!</x:String>
   <x:String x:Key="Text.Stash.Title" xml:space="preserve">Stash Local Changes</x:String>
   <x:String x:Key="Text.StashCM.Apply" xml:space="preserve">Apply</x:String>
+  <x:String x:Key="Text.StashCM.Apply.Tip" xml:space="preserve">Bring the changes back and keep the stash</x:String>
   <x:String x:Key="Text.StashCM.ApplyFileChanges" xml:space="preserve">Apply Changes</x:String>
   <x:String x:Key="Text.StashCM.Branch" xml:space="preserve">Checkout New Branch</x:String>
   <x:String x:Key="Text.StashCM.CopyMessage" xml:space="preserve">Copy Message</x:String>
   <x:String x:Key="Text.StashCM.Drop" xml:space="preserve">Drop</x:String>
+  <x:String x:Key="Text.StashCM.Drop.Tip" xml:space="preserve">Delete the stash</x:String>
+  <x:String x:Key="Text.StashCM.Pop" xml:space="preserve">Pop</x:String>
+  <x:String x:Key="Text.StashCM.Pop.Tip" xml:space="preserve">Bring the changes back and delete the stash</x:String>
   <x:String x:Key="Text.StashCM.SaveAsPatch" xml:space="preserve">Save as Patch...</x:String>
   <x:String x:Key="Text.StashDropConfirm" xml:space="preserve">Drop Stash</x:String>
   <x:String x:Key="Text.StashDropConfirm.Label" xml:space="preserve">Drop:</x:String>
@@ -1104,6 +1118,8 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.WorkingCopy.Staged" xml:space="preserve">STAGED</x:String>
   <x:String x:Key="Text.WorkingCopy.Staged.Unstage" xml:space="preserve">UNSTAGE</x:String>
   <x:String x:Key="Text.WorkingCopy.Staged.UnstageAll" xml:space="preserve">UNSTAGE ALL</x:String>
+  <x:String x:Key="Text.WorkingCopy.StashAll" xml:space="preserve">STASH ALL</x:String>
+  <x:String x:Key="Text.WorkingCopy.StashSelected" xml:space="preserve">STASH SELECTED FILES</x:String>
   <x:String x:Key="Text.WorkingCopy.Unstaged" xml:space="preserve">UNSTAGED</x:String>
   <x:String x:Key="Text.WorkingCopy.Unstaged.Stage" xml:space="preserve">STAGE</x:String>
   <x:String x:Key="Text.WorkingCopy.Unstaged.StageAll" xml:space="preserve">STAGE ALL</x:String>

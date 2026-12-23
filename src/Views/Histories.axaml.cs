@@ -813,11 +813,13 @@ namespace SourceGit.Views
                     commits.Add(c);
             }
 
-            if (commits.Exists(x => x.IsLocalChanges))
+            if (commits.Exists(x => x.IsLocalChanges || x.IsStash))
             {
                 if (commits.Count == 1)
                 {
-                    var menu = CreateContextMenuForLocalChanges(repo);
+                    var menu = commits[0].IsStash
+                        ? StashesPage.CreateContextMenu(this, repo.StashesPage, commits[0].Stash)
+                        : CreateContextMenuForLocalChanges(repo);
                     menu.Open(CommitListContainer);
                 }
             }
@@ -846,6 +848,12 @@ namespace SourceGit.Views
                 if (c.IsLocalChanges)
                 {
                     histories.OpenLocalChanges();
+                    return;
+                }
+
+                if (c.IsStash)
+                {
+                    histories.OpenStash(c.Stash);
                     return;
                 }
 
@@ -919,6 +927,14 @@ namespace SourceGit.Views
                 await repo.StashAllAsync(false);
             };
 
+            var stashWithMessage = new MenuItem();
+            stashWithMessage.Header = App.Text("Histories.LocalChanges.StashAllWithMessage");
+            stashWithMessage.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await repo.StashAllAsync(true);
+            };
+
             var stage = new MenuItem();
             stage.Header = App.Text("Histories.LocalChanges.StageAll");
             stage.Icon = this.CreateMenuIcon("Icons.File.Add");
@@ -958,6 +974,7 @@ namespace SourceGit.Views
 
             var menu = new ContextMenu();
             menu.Items.Add(stash);
+            menu.Items.Add(stashWithMessage);
             menu.Items.Add(new MenuItem() { Header = "-" });
             menu.Items.Add(stage);
             menu.Items.Add(unstage);

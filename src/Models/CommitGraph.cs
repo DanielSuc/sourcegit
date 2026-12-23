@@ -19,6 +19,11 @@ namespace SourceGit.Models
 
     public class CommitGraph
     {
+        /// <summary>
+        ///     Lines of stashes do not belong to any branch, so they never take a color from one.
+        /// </summary>
+        public const int StashColor = -1;
+
         public static void SetDefaultPens(double thickness = 2)
         {
             SetPens(s_defaultPenColors, thickness);
@@ -70,6 +75,7 @@ namespace SourceGit.Models
             Head,
             Merge,
             LocalChanges,
+            Stash,
         }
 
         public class Dot
@@ -94,12 +100,14 @@ namespace SourceGit.Models
             var temp = new CommitGraph();
             var unsolved = new List<PathHelper>();
             var ended = new List<PathHelper>();
+            var stashes = new List<StashLane>();
             var offsetY = -halfHeight;
             var colorPicker = new ColorPicker();
             var defHighlighting = highlighting == CommitGraphHighlighting.All;
 
-            foreach (var commit in commits)
+            for (var row = 0; row < commits.Count; row++)
             {
+                var commit = commits[row];
                 PathHelper major = null;
 
                 // Update current y offset
@@ -108,6 +116,7 @@ namespace SourceGit.Models
                 // Find first curves that links to this commit and marks others that links to this commit ended.
                 var offsetX = 4 - halfWidth;
                 var maxOffsetOld = unsolved.Count > 0 ? unsolved[^1].LastX : offsetX + unitWidth;
+                var maxStashOffsetOld = stashes.Count > 0 ? stashes[^1].Path.LastX : 0;
                 var isHighlighted = defHighlighting;
                 foreach (var l in unsolved)
                 {
@@ -189,9 +198,39 @@ namespace SourceGit.Models
                 }
                 commit.IsHighlightedInGraph = isHighlighted;
 
+                // Stashes are on the right of all branches, so branches look the same with and without them.
+                if (commit is { IsStash: true, IsVirtual: true })
+                {
+                    var parent = commit.Parents.Count > 0 ? commit.Parents[0] : string.Empty;
+                    var end = commits.FindIndex(row, x => x.SHA.Equals(parent, StringComparison.Ordinal));
+                    var next = commits.FindIndex(row, x => !x.IsVirtual);
+
+                    // Lines that end sooner are more on the left, so they do not cross each other. A dot without a line is on the right.
+                    var index = end < 0 ? -1 : stashes.FindIndex(x => x.EndRow > end);
+                    if (index < 0)
+                        index = stashes.Count;
+
+                    // Leave a place for the branch that starts on the next commit, unless the first line ends right there.
+                    var isNewBranch = next >= 0 && !unsolved.Exists(x => x.Next.Equals(commits[next].SHA, StringComparison.Ordinal));
+                    if (isNewBranch && next != (index == 0 ? end : stashes[0].EndRow))
+                        offsetX += unitWidth;
+
+                    // Other lines may move to the left in this row. Keep the dot away from them.
+                    if (unsolved.Count > 0)
+                        offsetX = Math.Max(offsetX, maxOffsetOld);
+                    if (index > 0)
+                        offsetX = Math.Max(offsetX, stashes[0].Path.LastX - unitWidth);
+
+                    major = new PathHelper(parent, isHighlighted, StashColor, new Point(offsetX + (index + 1) * unitWidth, offsetY));
+                    if (end >= 0)
+                    {
+                        stashes.Insert(index, new StashLane(major, end));
+                        temp.Paths.Add(major.Path);
+                    }
+                }
                 // If no path found, create new curve for branch head
                 // Otherwise, create new curve for new merged commit
-                if (major == null)
+                else if (major == null)
                 {
                     offsetX += unitWidth;
 
@@ -216,6 +255,8 @@ namespace SourceGit.Models
                     anchor.Type = DotType.LocalChanges;
                 else if (commit.IsCurrentHead)
                     anchor.Type = DotType.Head;
+                else if (commit.IsStash)
+                    anchor.Type = DotType.Stash;
                 else if (commit.Parents.Count > 1)
                     anchor.Type = DotType.Merge;
                 else
@@ -262,9 +303,23 @@ namespace SourceGit.Models
                     }
                 }
 
+                foreach (var stash in stashes)
+                {
+                    if (stash.EndRow == row)
+                    {
+                        stash.Path.End(position.X, offsetY, halfHeight);
+                    }
+                    else
+                    {
+                        offsetX += unitWidth;
+                        stash.Path.Pass(offsetX, offsetY, halfHeight);
+                    }
+                }
+                stashes.RemoveAll(x => x.EndRow == row);
+
                 // Margins & colors (used by Views.Histories).
                 commit.Color = dotColor;
-                commit.LeftMargin = Math.Max(offsetX, maxOffsetOld) + halfWidth + 2;
+                commit.LeftMargin = Math.Max(Math.Max(offsetX, maxOffsetOld), Math.Max(position.X, maxStashOffsetOld)) + halfWidth + 2;
             }
 
             // Deal with curves haven't ended yet.
@@ -282,6 +337,8 @@ namespace SourceGit.Models
 
             return temp;
         }
+
+        private record StashLane(PathHelper Path, int EndRow);
 
         private class ColorPicker
         {
@@ -343,8 +400,10 @@ namespace SourceGit.Models
             {
                 if (x > LastX)
                 {
+                    // Right after a move to the left there is no space above this row, so do it at the top of this row.
+                    var top = y - halfHeight;
                     Add(LastX, _lastY);
-                    Add(x, y - halfHeight);
+                    Add(x, _lastY < top ? top : top + halfHeight * 0.5);
                 }
                 else if (x < LastX)
                 {

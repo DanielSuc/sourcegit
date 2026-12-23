@@ -52,9 +52,10 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog($"Checkout Branch '{_branchName}'");
             Use(log);
 
-            var succ = await new Commands.Stash(_repo.FullPath)
+            var name = await _repo.QueryStashNameAsync(Target);
+            var succ = name != null && await new Commands.Stash(_repo.FullPath)
                 .Use(log)
-                .CheckoutBranchAsync(Target.Name, _branchName);
+                .CheckoutBranchAsync(name, _branchName);
 
             if (succ)
             {

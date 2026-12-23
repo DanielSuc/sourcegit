@@ -112,10 +112,8 @@ namespace SourceGit.ViewModels
             get => _commits;
             set
             {
-                var commits = WithLocalChanges(value);
-                GenerateGraph(commits);
-                if (SetProperty(ref _commits, commits))
-                    PostCommitsChanged();
+                _history = value;
+                UpdateRows();
             }
         }
 
@@ -144,6 +142,8 @@ namespace SourceGit.ViewModels
             set
             {
                 var oldCount = _selectedCommits.Count;
+                if (value.Count > 0)
+                    _nextSelectedSHA = null;
                 if (SetProperty(ref _selectedCommits, value) && oldCount + value.Count > 0)
                     PostSelectedCommitsChanged();
             }
@@ -248,21 +248,62 @@ namespace SourceGit.ViewModels
 
         public void UpdateLocalChanges(int count)
         {
-            if (_localChangesCount == count)
+            if (_localChangesCount != count)
+            {
+                _localChangesCount = count;
+
+                // Only the number has changed. Update the existing row in place to keep selection and scroll position.
+                if (count > 0 && _commits.Count > 0 && _commits[0].IsLocalChanges)
+                    _commits[0].Subject = App.Text("Histories.LocalChanges", count);
+                else
+                    UpdateRows();
+            }
+
+            // The row should be there by now. Do not jump to it when it appears some time later.
+            if (_nextSelectedSHA == Models.Commit.LocalChangesSHA)
+                _nextSelectedSHA = null;
+        }
+
+        public void UpdateStashes(List<Models.Stash> stashes)
+        {
+            var isChanged = _stashes.Count != stashes.Count;
+            for (var i = 0; i < _stashes.Count && !isChanged; i++)
+                isChanged = !_stashes[i].SHA.Equals(stashes[i].SHA, StringComparison.Ordinal);
+
+            if (isChanged)
+            {
+                _stashes = stashes;
+                UpdateRows();
+            }
+
+            if (_nextSelectedSHA != Models.Commit.LocalChangesSHA)
+                _nextSelectedSHA = null;
+        }
+
+        /// <summary>
+        ///     Changes have moved from one row to another one, which may not be there yet. If the old row is selected,
+        ///     the selection moves with them.
+        /// </summary>
+        public void MoveSelection(string from, string to)
+        {
+            if (_selectedCommits.Count != 1 || !_selectedCommits[0].SHA.Equals(from, StringComparison.Ordinal))
                 return;
 
-            _localChangesCount = count;
-
-            // Only the number has changed. Update the existing row in place to keep selection and scroll position.
-            if (count > 0 && _commits.Count > 0 && _commits[0].IsLocalChanges)
-                _commits[0].Subject = App.Text("Histories.LocalChanges", count);
-            else
-                Commits = _commits;
+            _nextSelectedSHA = to;
+            SelectNextRow();
         }
 
         public void OpenLocalChanges()
         {
             _repo.SelectedViewIndex = 1;
+        }
+
+        public void OpenStash(Models.Stash stash)
+        {
+            var page = _repo.StashesPage;
+            page.ClearSearchFilter();
+            page.SelectedStash = page.Stashes.Find(x => x.SHA.Equals(stash.SHA, StringComparison.Ordinal));
+            _repo.SelectedViewIndex = 2;
         }
 
         public bool HasShowFlag(Models.HistoryShowFlags flag)
@@ -519,24 +560,28 @@ namespace SourceGit.ViewModels
             DetailContext = new RevisionCompare(_repo, commit, null);
         }
 
+        private void UpdateRows()
+        {
+            var rows = WithLocalChanges(WithStashes(_history));
+            GenerateGraph(rows);
+            if (SetProperty(ref _commits, rows, nameof(Commits)))
+                PostCommitsChanged();
+        }
+
         /// <summary>
         ///     Returns the given commits with a virtual row for uncommitted changes (if there are any) on the top.
         /// </summary>
         private List<Models.Commit> WithLocalChanges(List<Models.Commit> commits)
         {
-            var hasRow = commits.Count > 0 && commits[0].IsLocalChanges;
-            var needRow = commits.Count > 0 && _localChangesCount > 0;
-            if (hasRow == needRow)
+            if (commits.Count == 0 || _localChangesCount == 0)
                 return commits;
-
-            if (hasRow)
-                return commits.GetRange(1, commits.Count - 1);
 
             var row = new Models.Commit()
             {
                 SHA = Models.Commit.LocalChangesSHA,
                 Subject = App.Text("Histories.LocalChanges", _localChangesCount),
                 IsMerged = true,
+                IsVirtual = true,
             };
 
             // HEAD may be missing when the history is filtered.
@@ -549,9 +594,105 @@ namespace SourceGit.ViewModels
             return result;
         }
 
+        /// <summary>
+        ///     Returns the given commits with a virtual row for every stash, placed by time but always above the commit it was made on.
+        ///     That commit is missing when it was amended or rebased, or when the history is filtered. The stash has no line then.
+        /// </summary>
+        private List<Models.Commit> WithStashes(List<Models.Commit> commits)
+        {
+            if (commits.Count == 0 || _stashes.Count == 0)
+                return commits;
+
+            var indices = new Dictionary<string, int>();
+            for (var i = 0; i < commits.Count; i++)
+                indices[commits[i].SHA] = i;
+
+            var listed = new Dictionary<int, Models.Commit>();
+            var added = new Dictionary<int, List<Models.Commit>>();
+            foreach (var stash in _stashes)
+            {
+                // With `--reflog`, or when a branch points to it, the stash is already there.
+                if (indices.TryGetValue(stash.SHA, out var index))
+                {
+                    listed[index] = CreateStashRow(stash, commits[index]);
+                    continue;
+                }
+
+                var row = CreateStashRow(stash, null);
+                var hasParent = stash.Parents.Count > 0 && indices.TryGetValue(stash.Parents[0], out index);
+                if (hasParent)
+                    row.Parents.Add(stash.Parents[0]);
+                else
+                    index = commits.Count;
+
+                row.IsMerged = !hasParent || commits[index].IsMerged;
+
+                if (!hasParent || !_repo.UIStates.EnableTopoOrderInHistory)
+                    index = commits.FindIndex(0, index, x => x.CommitterTime <= stash.Time) is var older and >= 0 ? older : index;
+
+                if (added.TryGetValue(index, out var rows))
+                    rows.Add(row);
+                else
+                    added.Add(index, [row]);
+            }
+
+            var result = new List<Models.Commit>(commits.Count + _stashes.Count);
+            for (var i = 0; i < commits.Count; i++)
+            {
+                if (added.TryGetValue(i, out var rows))
+                    result.AddRange(rows);
+
+                result.Add(listed.TryGetValue(i, out var row) ? row : commits[i]);
+            }
+
+            if (added.TryGetValue(commits.Count, out var oldest))
+                result.AddRange(oldest);
+
+            return result;
+        }
+
+        private static Models.Commit CreateStashRow(Models.Stash stash, Models.Commit listed)
+        {
+            var row = new Models.Commit()
+            {
+                SHA = stash.SHA,
+                Subject = stash.ShortSubject,
+                Stash = stash,
+                Decorators = [new() { Type = Models.DecoratorType.Stash, Name = "stash" }],
+            };
+
+            if (listed == null)
+            {
+                row.IsVirtual = true;
+                row.AuthorTime = stash.Time;
+                row.CommitterTime = stash.Time;
+            }
+            else
+            {
+                row.IsMerged = listed.IsMerged;
+                row.Parents.AddRange(listed.Parents);
+                row.Decorators.AddRange(listed.Decorators);
+                row.Author = listed.Author;
+                row.AuthorTime = listed.AuthorTime;
+                row.Committer = listed.Committer;
+                row.CommitterTime = listed.CommitterTime;
+            }
+
+            return row;
+        }
+
+        private bool SelectNextRow()
+        {
+            if (_nextSelectedSHA == null || _commits.Find(x => x.SHA.Equals(_nextSelectedSHA, StringComparison.Ordinal)) is not { } row)
+                return false;
+
+            SelectedCommits = [row];
+            return true;
+        }
+
         private void PostCommitsChanged()
         {
-            if (_selectedCommits.Count == 0)
+            if (SelectNextRow() || _selectedCommits.Count == 0)
                 return;
 
             if (_commits.Count == 0 || _selectedCommits.Count > 20)
@@ -598,6 +739,15 @@ namespace SourceGit.ViewModels
             {
                 _searchCommitContext.Selected = null;
                 CompareWithWorktree(_selectedCommits.Find(x => !x.IsLocalChanges));
+            }
+            else if (_selectedCommits.Count == 1 && _selectedCommits[0].IsStash)
+            {
+                _searchCommitContext.Selected = null;
+
+                if (_detailContext is StashesPage page)
+                    page.SelectedStash = _selectedCommits[0].Stash;
+                else
+                    DetailContext = new StashesPage(_repo) { SelectedStash = _selectedCommits[0].Stash };
             }
             else if (_selectedCommits.Count == 1)
             {
@@ -652,10 +802,13 @@ namespace SourceGit.ViewModels
         private bool _hasSingleRemote = false;
         private CommitDetailSharedData _commitDetailSharedData = null;
         private bool _isLoading = true;
+        private List<Models.Commit> _history = [];
         private List<Models.Commit> _commits = [];
+        private List<Models.Stash> _stashes = [];
         private int _localChangesCount = 0;
         private Models.CommitGraph _graph = null;
         private List<Models.Commit> _selectedCommits = [];
+        private string _nextSelectedSHA = null;
         private Models.Bisect _bisect = null;
         private object _detailContext = Models.Null.Instance;
         private bool _ignoreSelectionChange = false;

@@ -9,15 +9,45 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="SourceGit.Views.StashesPage"
              x:DataType="vm:StashesPage">
-  <Grid SizeChanged="OnMainLayoutSizeChanged" Background="{DynamicResource Brush.SubPanel}">
+  <Grid SizeChanged="OnMainLayoutSizeChanged" Background="{DynamicResource Brush.SubPanel}" RowDefinitions="Auto,*">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.StashesLeftWidth, Mode=TwoWay}" MinWidth="300"/>
       <ColumnDefinition Width="4"/>
       <ColumnDefinition Width="*" MinWidth="300"/>
     </Grid.ColumnDefinitions>
 
+    <!-- Selected Stash (only below the history graph) -->
+    <Border x:Name="SelectedStashBar"
+            Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
+            Height="36"
+            Background="{DynamicResource Brush.Window}"
+            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border0}"
+            IsVisible="False">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0" ToolTip.Tip="{Binding SelectedStash?.Message}">
+        <Path Grid.Column="0" Width="14" Height="14" Fill="{DynamicResource Brush.FG2}" Data="{StaticResource Icons.Stashes}"/>
+        <v:StashSubjectPresenter Grid.Column="1"
+                                 Margin="8,0"
+                                 Subject="{Binding SelectedStash?.Subject}"
+                                 Foreground="{DynamicResource Brush.FG1}"
+                                 FontSize="{Binding Source={x:Static vm:Preferences.Instance}, Path=DefaultFontSize}"
+                                 PrefixBackground="{DynamicResource Brush.InlineCode}"
+                                 VerticalAlignment="Center"
+                                 ClipToBounds="True"/>
+        <v:DateTimePresenter Grid.Column="2"
+                             Timestamp="{Binding SelectedStash?.Time}"
+                             Foreground="{DynamicResource Brush.FG2}"
+                             FontFeatures="+tnum"
+                             VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="3" Margin="16,0,0,0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+          <Button Classes="flat primary" Height="24" Padding="16,0" Content="{DynamicResource Text.StashCM.Pop}" ToolTip.Tip="{DynamicResource Text.StashCM.Pop.Tip}" Click="OnPopSelectedStash"/>
+          <Button Classes="flat" Height="24" Padding="16,0" Content="{DynamicResource Text.StashCM.Apply}" ToolTip.Tip="{DynamicResource Text.StashCM.Apply.Tip}" Click="OnApplySelectedStash"/>
+          <Button Classes="flat" Height="24" Padding="16,0" Content="{DynamicResource Text.StashCM.Drop}" ToolTip.Tip="{DynamicResource Text.StashCM.Drop.Tip}" Click="OnDropSelectedStash"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
     <!-- Left -->
-    <Grid Grid.Column="0" RowDefinitions="28,36,*,28,*" Background="{DynamicResource Brush.Window}">
+    <Grid x:Name="LeftPanel" Grid.Row="1" Grid.Column="0" RowDefinitions="28,36,*,28,*" Background="{DynamicResource Brush.Window}">
       <!-- Stash Bar -->
       <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
         <Path Grid.Column="0" Margin="8,0,0,0" Width="14" Height="14" Fill="{DynamicResource Brush.FG2}" Data="{StaticResource Icons.Stashes}"/>
@@ -147,7 +177,7 @@
       </Border>
     </Grid>
 
-    <GridSplitter Grid.Column="1"
+    <GridSplitter Grid.Row="1" Grid.Column="1"
                   MinWidth=".5"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                   Background="Transparent"
@@ -156,7 +186,7 @@
                   Focusable="False"/>
 
     <!-- Right -->
-    <Grid Grid.Column="2" Margin="4,4,6,4">
+    <Grid Grid.Row="1" Grid.Column="2" Margin="4,4,6,4">
       <StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Path Width="64" Height="64" Data="{StaticResource Icons.Diff}" Fill="{DynamicResource Brush.FG2}"/>
         <TextBlock Margin="0,16,0,0"

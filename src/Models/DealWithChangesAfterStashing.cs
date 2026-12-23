@@ -8,9 +8,9 @@ namespace SourceGit.Models
         public string Desc { get; set; } = desc;
 
         public static readonly List<DealWithChangesAfterStashing> Supported = [
-            new ("Discard", "All (or selected) changes will be discarded"),
-            new ("Keep Index", "Staged changes are left intact"),
-            new ("Keep All", "All (or selected) changes are left intact"),
+            new ("Move to Stash", "Changes will be only in the stash"),
+            new ("Keep Staged", "Staged changes also stay in your files"),
+            new ("Keep All", "Changes also stay in your files"),
         ];
     }
 }

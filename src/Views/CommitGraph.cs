@@ -39,6 +39,15 @@ namespace SourceGit.Views
             set => SetValue(DotBrushProperty, value);
         }
 
+        public static readonly StyledProperty<IBrush> StashBrushProperty =
+            AvaloniaProperty.Register<CommitGraph, IBrush>(nameof(StashBrush), Brushes.Gray);
+
+        public IBrush StashBrush
+        {
+            get => GetValue(StashBrushProperty);
+            set => SetValue(StashBrushProperty, value);
+        }
+
         public override void Render(DrawingContext context)
         {
             base.Render(context);
@@ -66,13 +75,17 @@ namespace SourceGit.Views
 
             if (change.Property == GraphProperty ||
                 change.Property == LayoutProperty ||
-                change.Property == DotBrushProperty)
+                change.Property == DotBrushProperty ||
+                change.Property == StashBrushProperty)
                 InvalidateVisual();
         }
 
         private void DrawCurves(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
         {
             var grayedPen = new Pen(new SolidColorBrush(Colors.Gray, 0.4), Models.CommitGraph.GetPen(0).Thickness);
+            var stashDash = new DashStyle([2, 1.5], 0);
+            var stashPen = new Pen(StashBrush, grayedPen.Thickness, stashDash);
+            var grayedStashPen = new Pen(grayedPen.Brush, grayedPen.Thickness, stashDash);
 
             foreach (var link in graph.Links)
             {
@@ -108,6 +121,8 @@ namespace SourceGit.Views
 
                 var geo = new StreamGeometry();
                 var pen = line.IsHighlighted ? Models.CommitGraph.GetPen(line.Color) : grayedPen;
+                if (line.Color == Models.CommitGraph.StashColor)
+                    pen = line.IsHighlighted ? stashPen : grayedStashPen;
 
                 using (var ctx = geo.Open())
                 {
@@ -170,6 +185,7 @@ namespace SourceGit.Views
             var dotFill = DotBrush;
             var dotFillPen = new Pen(dotFill, 2);
             var grayedPen = new Pen(Brushes.Gray, Models.CommitGraph.GetPen(0).Thickness);
+            var stashPen = new Pen(StashBrush, grayedPen.Thickness);
 
             foreach (var dot in graph.Dots)
             {
@@ -181,6 +197,9 @@ namespace SourceGit.Views
                     break;
 
                 var pen = dot.IsHighlighted ? Models.CommitGraph.GetPen(dot.Color) : grayedPen;
+                if (dot is { IsHighlighted: true, Color: Models.CommitGraph.StashColor })
+                    pen = stashPen;
+
                 switch (dot.Type)
                 {
                     case Models.CommitGraph.DotType.Head:
@@ -194,6 +213,10 @@ namespace SourceGit.Views
                         break;
                     case Models.CommitGraph.DotType.LocalChanges:
                         context.DrawEllipse(dotFill, new Pen(pen.Brush, pen.Thickness, new DashStyle([1.5, 1], 0)), center, 6, 6);
+                        break;
+                    case Models.CommitGraph.DotType.Stash:
+                        context.DrawRectangle(dotFill, pen, new Rect(center.X - 5, center.Y - 5, 10, 10), 2, 2);
+                        context.DrawRectangle(pen.Brush, null, new Rect(center.X - 2, center.Y - 2, 4, 4));
                         break;
                     default:
                         context.DrawEllipse(dotFill, pen, center, 3, 3);

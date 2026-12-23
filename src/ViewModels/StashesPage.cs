@@ -141,6 +141,54 @@ namespace SourceGit.ViewModels
             return Native.OS.GetAbsPath(_repo.FullPath, path);
         }
 
+        /// <summary>
+        ///     Bring changes in the stash back to local changes at once, without asking for options.
+        /// </summary>
+        public async Task RestoreAsync(Models.Stash stash, bool drop)
+        {
+            if (_isRestoring)
+                return;
+
+            _isRestoring = true;
+
+            try
+            {
+                using var lockWatcher = _repo.LockWatcher();
+
+                var name = await _repo.QueryStashNameAsync(stash);
+                if (name == null)
+                    return;
+
+                var hadConflicts = await HasConflictsAsync();
+                var log = _repo.CreateLog(drop ? "Pop Stash" : "Apply Stash");
+                var rs = await new Commands.Stash(_repo.FullPath)
+                    .Use(log)
+                    .RestoreAsync(name, drop);
+                log.Complete();
+
+                if (rs.IsSuccess)
+                {
+                    _repo.Histories.MoveSelection(stash.SHA, Models.Commit.LocalChangesSHA);
+                }
+                else if (!hadConflicts && await HasConflictsAsync())
+                {
+                    _repo.Histories.MoveSelection(stash.SHA, Models.Commit.LocalChangesSHA);
+                    _repo.SendNotification(App.Text("Stash.Conflicts"));
+                }
+                else
+                {
+                    _repo.SendNotification($"{rs.StdOut}\n{rs.StdErr}".Trim(), true);
+                }
+
+                _repo.MarkWorkingCopyDirtyManually();
+                _repo.MarkStashesDirtyManually();
+            }
+            finally
+            {
+                _isRestoring = false;
+            }
+        }
+
         public void Apply(Models.Stash stash)
         {
             if (_repo.CanCreatePopup())
@@ -261,6 +309,12 @@ namespace SourceGit.ViewModels
             File.Delete(saveTo);
         }
 
+        private async Task<bool> HasConflictsAsync()
+        {
+            var changes = await new Commands.QueryLocalChanges(_repo.FullPath, false).GetResultAsync();
+            return changes.Exists(x => x.IsConflicted);
+        }
+
         private void RefreshVisible()
         {
             if (string.IsNullOrEmpty(_searchFilter))
@@ -285,6 +339,7 @@ namespace SourceGit.ViewModels
         private List<Models.Stash> _visibleStashes = [];
         private string _searchFilter = string.Empty;
         private Models.Stash _selectedStash = null;
+        private bool _isRestoring = false;
         private List<Models.Change> _changes = null;
         private List<Models.Change> _untracked = [];
         private ChangeSelection _changeSelection = new(null);

@@ -44,6 +44,17 @@ namespace SourceGit.Models
             set => SetProperty(ref _isHighlightedInGraph, value);
         }
 
+        /// <summary>
+        ///     The stash shown by this row of the history graph. Null for a normal commit.
+        /// </summary>
+        public Stash Stash { get; set; } = null;
+
+        /// <summary>
+        ///     Rows for uncommitted changes and stashes, which were added to the commits returned by `git log`.
+        /// </summary>
+        public bool IsVirtual { get; set; } = false;
+
+        public bool IsStash => Stash != null;
         public bool IsLocalChanges => SHA.Equals(LocalChangesSHA, StringComparison.Ordinal);
         public bool IsCommitterVisible => !Author.Equals(Committer) || AuthorTime != CommitterTime;
         public bool IsCurrentHead => Decorators.Find(x => x.Type is DecoratorType.CurrentBranchHead or DecoratorType.CurrentCommitHead) != null;

@@ -4,15 +4,127 @@ using System.Text;
 
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 
 namespace SourceGit.Views
 {
     public partial class StashesPage : UserControl
     {
+        /// <summary>
+        ///     Hide the list of all stashes and show only the selected one. Used below the history graph.
+        /// </summary>
+        public bool ShowOnlySelected
+        {
+            get => SelectedStashBar.IsVisible;
+            set
+            {
+                if (value && !SelectedStashBar.IsVisible)
+                {
+                    SelectedStashBar.IsVisible = true;
+                    LeftPanel.Children.RemoveRange(0, 3);
+                    LeftPanel.RowDefinitions = new RowDefinitions("0,0,0,28,*");
+                }
+            }
+        }
+
         public StashesPage()
         {
             InitializeComponent();
+        }
+
+        public static ContextMenu CreateContextMenu(Control owner, ViewModels.StashesPage vm, Models.Stash stash)
+        {
+            var pop = new MenuItem();
+            pop.Header = App.Text("StashCM.Pop");
+            pop.Icon = owner.CreateMenuIcon("Icons.Stashes.Pop");
+            pop.Click += async (_, ev) =>
+            {
+                ev.Handled = true;
+                await vm.RestoreAsync(stash, true);
+            };
+
+            var apply = new MenuItem();
+            apply.Header = App.Text("StashCM.Apply");
+            apply.Icon = owner.CreateMenuIcon("Icons.CheckCircled");
+            apply.Click += async (_, ev) =>
+            {
+                ev.Handled = true;
+                await vm.RestoreAsync(stash, false);
+            };
+
+            var drop = new MenuItem();
+            drop.Header = App.Text("StashCM.Drop");
+            drop.Icon = owner.CreateMenuIcon("Icons.Clear");
+            drop.Click += (_, ev) =>
+            {
+                vm.Drop(stash);
+                ev.Handled = true;
+            };
+
+            var branch = new MenuItem();
+            branch.Header = App.Text("StashCM.Branch");
+            branch.Icon = owner.CreateMenuIcon("Icons.Branch.Add");
+            branch.Click += (_, ev) =>
+            {
+                vm.CheckoutBranch(stash);
+                ev.Handled = true;
+            };
+
+            var patch = new MenuItem();
+            patch.Header = App.Text("StashCM.SaveAsPatch");
+            patch.Icon = owner.CreateMenuIcon("Icons.Save");
+            patch.Click += async (_, ev) =>
+            {
+                var storageProvider = TopLevel.GetTopLevel(owner)?.StorageProvider;
+                if (storageProvider == null)
+                    return;
+
+                var options = new FilePickerSaveOptions();
+                options.Title = App.Text("StashCM.SaveAsPatch");
+                options.DefaultExtension = ".patch";
+                options.FileTypeChoices = [new FilePickerFileType("Patch File") { Patterns = ["*.patch"] }];
+
+                try
+                {
+                    var storageFile = await storageProvider.SaveFilePickerAsync(options);
+                    if (storageFile != null)
+                        await vm.SaveStashAsPatchAsync(stash, storageFile.Path.LocalPath);
+                }
+                catch (Exception exception)
+                {
+                    Models.Notification.Send(null, $"Failed to save as patch: {exception.Message}", true);
+                }
+
+                ev.Handled = true;
+            };
+
+            var copy = new MenuItem();
+            copy.Header = App.Text("StashCM.CopyMessage");
+            copy.Icon = owner.CreateMenuIcon("Icons.Copy");
+            copy.Click += async (_, ev) =>
+            {
+                await owner.CopyTextAsync(stash.Message);
+                ev.Handled = true;
+            };
+
+            // These keys only work in the list of stashes.
+            if (owner is StashesPage)
+            {
+                drop.Tag = "Back/Delete";
+                copy.Tag = OperatingSystem.IsMacOS() ? "⌘+C" : "Ctrl+C";
+            }
+
+            var menu = new ContextMenu();
+            menu.Items.Add(pop);
+            menu.Items.Add(apply);
+            menu.Items.Add(drop);
+            menu.Items.Add(new MenuItem { Header = "-" });
+            menu.Items.Add(branch);
+            menu.Items.Add(patch);
+            menu.Items.Add(new MenuItem { Header = "-" });
+            menu.Items.Add(copy);
+            return menu;
         }
 
         private void OnMainLayoutSizeChanged(object sender, SizeChangedEventArgs e)
@@ -50,80 +162,7 @@ namespace SourceGit.Views
             if (DataContext is ViewModels.StashesPage vm &&
                 sender is Border { DataContext: Models.Stash stash } border)
             {
-                var apply = new MenuItem();
-                apply.Header = App.Text("StashCM.Apply");
-                apply.Icon = this.CreateMenuIcon("Icons.CheckCircled");
-                apply.Click += (_, ev) =>
-                {
-                    vm.Apply(stash);
-                    ev.Handled = true;
-                };
-
-                var branch = new MenuItem();
-                branch.Header = App.Text("StashCM.Branch");
-                branch.Icon = this.CreateMenuIcon("Icons.Branch.Add");
-                branch.Click += (_, ev) =>
-                {
-                    vm.CheckoutBranch(stash);
-                    ev.Handled = true;
-                };
-
-                var drop = new MenuItem();
-                drop.Header = App.Text("StashCM.Drop");
-                drop.Icon = this.CreateMenuIcon("Icons.Clear");
-                drop.Tag = "Back/Delete";
-                drop.Click += (_, ev) =>
-                {
-                    vm.Drop(stash);
-                    ev.Handled = true;
-                };
-
-                var patch = new MenuItem();
-                patch.Header = App.Text("StashCM.SaveAsPatch");
-                patch.Icon = this.CreateMenuIcon("Icons.Save");
-                patch.Click += async (_, ev) =>
-                {
-                    var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
-                    if (storageProvider == null)
-                        return;
-
-                    var options = new FilePickerSaveOptions();
-                    options.Title = App.Text("StashCM.SaveAsPatch");
-                    options.DefaultExtension = ".patch";
-                    options.FileTypeChoices = [new FilePickerFileType("Patch File") { Patterns = ["*.patch"] }];
-
-                    try
-                    {
-                        var storageFile = await storageProvider.SaveFilePickerAsync(options);
-                        if (storageFile != null)
-                            await vm.SaveStashAsPatchAsync(stash, storageFile.Path.LocalPath);
-                    }
-                    catch (Exception exception)
-                    {
-                        Models.Notification.Send(null, $"Failed to save as patch: {exception.Message}", true);
-                    }
-
-                    ev.Handled = true;
-                };
-
-                var copy = new MenuItem();
-                copy.Header = App.Text("StashCM.CopyMessage");
-                copy.Icon = this.CreateMenuIcon("Icons.Copy");
-                copy.Tag = OperatingSystem.IsMacOS() ? "⌘+C" : "Ctrl+C";
-                copy.Click += async (_, ev) =>
-                {
-                    await this.CopyTextAsync(stash.Message);
-                    ev.Handled = true;
-                };
-
-                var menu = new ContextMenu();
-                menu.Items.Add(apply);
-                menu.Items.Add(branch);
-                menu.Items.Add(drop);
-                menu.Items.Add(new MenuItem { Header = "-" });
-                menu.Items.Add(patch);
-                menu.Items.Add(new MenuItem { Header = "-" });
-                menu.Items.Add(copy);
+                var menu = CreateContextMenu(this, vm, stash);
                 menu.Open(border);
             }
 
@@ -135,6 +174,30 @@ namespace SourceGit.Views
             if (DataContext is ViewModels.StashesPage vm &&
                 sender is Border { DataContext: Models.Stash stash })
                 vm.Apply(stash);
+
+            e.Handled = true;
+        }
+
+        private async void OnPopSelectedStash(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.StashesPage { SelectedStash: { } stash } vm)
+                await vm.RestoreAsync(stash, true);
+
+            e.Handled = true;
+        }
+
+        private async void OnApplySelectedStash(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.StashesPage { SelectedStash: { } stash } vm)
+                await vm.RestoreAsync(stash, false);
+
+            e.Handled = true;
+        }
+
+        private void OnDropSelectedStash(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.StashesPage { SelectedStash: { } stash } vm)
+                vm.Drop(stash);
 
             e.Handled = true;
         }

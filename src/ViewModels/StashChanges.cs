@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+﻿using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace SourceGit.ViewModels
@@ -59,6 +57,8 @@ namespace SourceGit.ViewModels
 
             var mode = (DealWithChangesAfterStashing)ChangesAfterStashing;
             var keepIndex = mode == DealWithChangesAfterStashing.KeepIndex;
+            var isEverything = _changes == null ? !OnlyStaged : _changes.Count == _repo.LocalChangesCount;
+            var last = await new Commands.Stash(_repo.FullPath).QueryLastAsync();
             bool succ;
 
             if (_changes == null)
@@ -100,9 +100,22 @@ namespace SourceGit.ViewModels
             }
 
             if (mode == DealWithChangesAfterStashing.KeepAll && succ)
-                succ = await new Commands.Stash(_repo.FullPath)
+            {
+                var rs = await new Commands.Stash(_repo.FullPath)
                     .Use(log)
-                    .ApplyAsync("stash@{0}", true);
+                    .RestoreAsync("stash@{0}", false);
+
+                succ = rs.IsSuccess;
+                if (!succ)
+                    _repo.SendNotification(rs.StdErr, true);
+            }
+
+            if (mode == DealWithChangesAfterStashing.Discard && isEverything)
+            {
+                var created = await new Commands.Stash(_repo.FullPath).QueryLastAsync();
+                if (created != last)
+                    _repo.Histories.MoveSelection(Models.Commit.LocalChangesSHA, created);
+            }
 
             log.Complete();
             _repo.MarkWorkingCopyDirtyManually();
@@ -115,37 +128,9 @@ namespace SourceGit.ViewModels
             if (changes.Count == 0)
                 return true;
 
-            var succ = false;
-            if (Native.OS.GitVersion >= Models.GitVersions.STASH_PUSH_WITH_PATHSPECFILE)
-            {
-                var paths = new List<string>();
-                foreach (var c in changes)
-                    paths.Add(c.Path);
-
-                var pathSpecFile = Path.GetTempFileName();
-                await File.WriteAllLinesAsync(pathSpecFile, paths);
-                succ = await new Commands.Stash(_repo.FullPath)
-                    .Use(log)
-                    .PushAsync(Message, pathSpecFile, keepIndex)
-                    .ConfigureAwait(false);
-                File.Delete(pathSpecFile);
-            }
-            else
-            {
-                for (int i = 0; i < changes.Count; i += 32)
-                {
-                    var count = Math.Min(32, changes.Count - i);
-                    var step = changes.GetRange(i, count);
-                    succ = await new Commands.Stash(_repo.FullPath)
-                        .Use(log)
-                        .PushAsync(Message, step, keepIndex)
-                        .ConfigureAwait(false);
-                    if (!succ)
-                        break;
-                }
-            }
-
-            return succ;
+            return await new Commands.Stash(_repo.FullPath)
+                .Use(log)
+                .PushFilesAsync(Message, changes, keepIndex, _repo.GitDir);
         }
 
         private enum DealWithChangesAfterStashing

@@ -36,9 +36,10 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog("Apply Stash");
             Use(log);
 
-            var succ = await new Commands.Stash(_repo.FullPath)
+            var name = await _repo.QueryStashNameAsync(Stash);
+            var succ = name != null && await new Commands.Stash(_repo.FullPath)
                 .Use(log)
-                .ApplyAsync(Stash.Name, RestoreIndex);
+                .ApplyAsync(name, RestoreIndex);
 
             if (succ)
             {
@@ -48,7 +49,7 @@ namespace SourceGit.ViewModels
                 {
                     await new Commands.Stash(_repo.FullPath)
                         .Use(log)
-                        .DropAsync(Stash.Name);
+                        .DropAsync(name);
 
                     _repo.MarkStashesDirtyManually();
                 }

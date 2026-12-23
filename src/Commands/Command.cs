@@ -32,6 +32,11 @@ namespace SourceGit.Commands
         public string SSHKey { get; set; } = string.Empty;
         public string Args { get; set; } = string.Empty;
 
+        /// <summary>
+        ///     Use this file instead of the index of the repository.
+        /// </summary>
+        public string IndexFile { get; set; } = string.Empty;
+
         // Only used in `ExecAsync` mode.
         public CancellationToken CancellationToken { get; set; } = CancellationToken.None;
         public bool RaiseError { get; set; } = true;
@@ -221,6 +226,9 @@ namespace SourceGit.Commands
             // If an SSH private key was provided, sets the environment.
             if (!start.Environment.ContainsKey("GIT_SSH_COMMAND") && !string.IsNullOrEmpty(SSHKey))
                 start.Environment.Add("GIT_SSH_COMMAND", $"ssh -i '{SSHKey}' -o AddKeysToAgent=yes");
+
+            if (!string.IsNullOrEmpty(IndexFile))
+                start.Environment["GIT_INDEX_FILE"] = IndexFile;
 
             // Force the C locale on Unix, so that git's output (including fatal errors) can always be parsed.
             if (!OperatingSystem.IsWindows())

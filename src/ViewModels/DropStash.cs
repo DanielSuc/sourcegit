@@ -20,9 +20,11 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog("Drop Stash");
             Use(log);
 
-            await new Commands.Stash(_repo.FullPath)
-                .Use(log)
-                .DropAsync(Stash.Name);
+            var name = await _repo.QueryStashNameAsync(Stash);
+            if (name != null)
+                await new Commands.Stash(_repo.FullPath)
+                    .Use(log)
+                    .DropAsync(name);
 
             log.Complete();
             _repo.MarkStashesDirtyManually();

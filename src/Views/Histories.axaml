@@ -169,7 +169,7 @@
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             User="{Binding Author}"
-                            IsVisible="{Binding !IsLocalChanges}"
+                            IsVisible="{Binding !IsVirtual}"
                             Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
                             IsHitTestVisible="False"/>
 
@@ -193,7 +193,7 @@
               <DataTemplate DataType="m:Commit">
                 <Border Padding="8,0,0,0" Background="Transparent" ClipToBounds="True">
                   <TextBlock Text="{Binding SHA, Converter={x:Static c:StringConverters.ToShortSHA}}"
-                             IsVisible="{Binding !IsLocalChanges}"
+                             IsVisible="{Binding !IsVirtual}"
                              FontFamily="{DynamicResource Fonts.Monospace}"
                              FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"
                              Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"/>
@@ -283,6 +283,7 @@
                      Margin="0,24,0,0"
                      Graph="{Binding Graph}"
                      DotBrush="{DynamicResource Brush.Contents}"
+                     StashBrush="{DynamicResource Brush.FG2}"
                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                      IsHitTestVisible="False"
                      ClipToBounds="True"
@@ -394,6 +395,20 @@
                 </TabItem.Header>
 
                 <v:WorkingCopy IsVisible="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
+              </TabItem>
+            </TabControl>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:StashesPage">
+            <TabControl Padding="0">
+              <TabItem>
+                <TabItem.Header>
+                  <Border Background="Transparent" PointerPressed="OnTabHeaderPointerPressed">
+                    <TextBlock Classes="tab_header" Text="{DynamicResource Text.Histories.Stash}"/>
+                  </Border>
+                </TabItem.Header>
+
+                <v:StashesPage ShowOnlySelected="True" IsVisible="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
               </TabItem>
             </TabControl>
           </DataTemplate>

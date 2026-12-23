@@ -210,6 +210,30 @@ namespace SourceGit.Views
             }
         }
 
+        private async void OnStashAllButtonClicked(object _, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm)
+                await vm.Repository.StashAllAsync(false);
+
+            e.Handled = true;
+        }
+
+        private async void OnStashSelectedUnstagedButtonClicked(object _, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm)
+                await vm.StashAsync(vm.SelectedUnstaged.Changes, UnstagedChangesView.GetNextChangeWithoutSelection());
+
+            e.Handled = true;
+        }
+
+        private async void OnStashSelectedStagedButtonClicked(object _, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm)
+                await vm.StashAsync(vm.SelectedStaged.Changes, StagedChangesView.GetNextChangeWithoutSelection());
+
+            e.Handled = true;
+        }
+
         private async void OnStageSelectedButtonClicked(object _, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.WorkingCopy { SelectedUnstaged: { Count: > 0 } selection } vm)
@@ -297,6 +321,37 @@ namespace SourceGit.Views
                 await vm.CommitAsync(false, true);
 
             e.Handled = true;
+        }
+
+        private MenuItem CreateStashMenuItem(ViewModels.WorkingCopy vm, List<Models.Change> changes, ChangeCollectionView view)
+        {
+            var item = new MenuItem();
+            item.Header = changes.Count == 1 ? App.Text("FileCM.StashNow") : App.Text("FileCM.StashNowMulti", changes.Count);
+            item.Icon = this.CreateMenuIcon("Icons.Stashes.AddSelected");
+            item.IsEnabled = view.IsUnstagedChange || !vm.UseAmend;
+            item.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await vm.StashAsync(changes, view.GetNextChangeWithoutSelection());
+            };
+
+            return item;
+        }
+
+        private MenuItem CreateStashWithMessageMenuItem(ViewModels.WorkingCopy vm, List<Models.Change> changes, ChangeCollectionView view)
+        {
+            var item = new MenuItem();
+            item.Header = changes.Count == 1 ? App.Text("FileCM.Stash") : App.Text("FileCM.StashMulti", changes.Count);
+            item.IsEnabled = view.IsUnstagedChange || !vm.UseAmend;
+            item.Click += (_, e) =>
+            {
+                if (vm.Repository.CanCreatePopup())
+                    vm.Repository.ShowPopup(new ViewModels.StashChanges(vm.Repository, changes));
+
+                e.Handled = true;
+            };
+
+            return item;
         }
 
         private ContextMenu CreateContextMenuForUnstagedChanges(ViewModels.Repository repo, ViewModels.WorkingCopy vm, ViewModels.ChangeSelection selection)
@@ -440,16 +495,8 @@ namespace SourceGit.Views
                         e.Handled = true;
                     };
 
-                    var stash = new MenuItem();
-                    stash.Header = App.Text("FileCM.Stash");
-                    stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
-                    stash.Click += (_, e) =>
-                    {
-                        if (repo.CanCreatePopup())
-                            repo.ShowPopup(new ViewModels.StashChanges(repo, changes));
-
-                        e.Handled = true;
-                    };
+                    var stash = CreateStashMenuItem(vm, changes, UnstagedChangesView);
+                    var stashWithMessage = CreateStashWithMessageMenuItem(vm, changes, UnstagedChangesView);
 
                     var patch = new MenuItem();
                     patch.Header = App.Text("FileCM.SaveAsPatch");
@@ -494,6 +541,7 @@ namespace SourceGit.Views
                     menu.Items.Add(stage);
                     menu.Items.Add(discard);
                     menu.Items.Add(stash);
+                    menu.Items.Add(stashWithMessage);
                     menu.Items.Add(patch);
                     menu.Items.Add(assumeUnchanged);
                     menu.Items.Add(new MenuItem() { Header = "-" });
@@ -847,16 +895,8 @@ namespace SourceGit.Views
                     e.Handled = true;
                 };
 
-                var stash = new MenuItem();
-                stash.Header = App.Text("FileCM.StashMulti", changes.Count);
-                stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
-                stash.Click += (_, e) =>
-                {
-                    if (repo.CanCreatePopup())
-                        repo.ShowPopup(new ViewModels.StashChanges(repo, changes));
-
-                    e.Handled = true;
-                };
+                var stash = CreateStashMenuItem(vm, changes, UnstagedChangesView);
+                var stashWithMessage = CreateStashWithMessageMenuItem(vm, changes, UnstagedChangesView);
 
                 var patch = new MenuItem();
                 patch.Header = App.Text("FileCM.SaveAsPatch");
@@ -889,6 +929,7 @@ namespace SourceGit.Views
                 menu.Items.Add(stage);
                 menu.Items.Add(discard);
                 menu.Items.Add(stash);
+                menu.Items.Add(stashWithMessage);
                 menu.Items.Add(patch);
 
                 if (selection.IsSingleFolder)
@@ -1040,17 +1081,8 @@ namespace SourceGit.Views
                     e.Handled = true;
                 };
 
-                var stash = new MenuItem();
-                stash.Header = App.Text("FileCM.Stash");
-                stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
-                stash.IsEnabled = !vm.UseAmend;
-                stash.Click += (_, e) =>
-                {
-                    if (repo.CanCreatePopup())
-                        repo.ShowPopup(new ViewModels.StashChanges(repo, changes));
-
-                    e.Handled = true;
-                };
+                var stash = CreateStashMenuItem(vm, changes, StagedChangesView);
+                var stashWithMessage = CreateStashWithMessageMenuItem(vm, changes, StagedChangesView);
 
                 var patch = new MenuItem();
                 patch.Header = App.Text("FileCM.SaveAsPatch");
@@ -1082,6 +1114,7 @@ namespace SourceGit.Views
 
                 menu.Items.Add(unstage);
                 menu.Items.Add(stash);
+                menu.Items.Add(stashWithMessage);
                 menu.Items.Add(patch);
                 menu.Items.Add(new MenuItem() { Header = "-" });
 
@@ -1255,17 +1288,8 @@ namespace SourceGit.Views
                     e.Handled = true;
                 };
 
-                var stash = new MenuItem();
-                stash.Header = App.Text("FileCM.StashMulti", changes.Count);
-                stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
-                stash.IsEnabled = !vm.UseAmend;
-                stash.Click += (_, e) =>
-                {
-                    if (repo.CanCreatePopup())
-                        repo.ShowPopup(new ViewModels.StashChanges(repo, changes));
-
-                    e.Handled = true;
-                };
+                var stash = CreateStashMenuItem(vm, changes, StagedChangesView);
+                var stashWithMessage = CreateStashWithMessageMenuItem(vm, changes, StagedChangesView);
 
                 var patch = new MenuItem();
                 patch.Header = App.Text("FileCM.SaveAsPatch");
@@ -1297,6 +1321,7 @@ namespace SourceGit.Views
 
                 menu.Items.Add(unstage);
                 menu.Items.Add(stash);
+                menu.Items.Add(stashWithMessage);
                 menu.Items.Add(patch);
 
                 if (ai != null)

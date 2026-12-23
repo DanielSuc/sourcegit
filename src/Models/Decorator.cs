@@ -8,6 +8,7 @@
         CurrentCommitHead,
         RemoteBranchHead,
         Tag,
+        Stash,
     }
 
     public class Decorator
